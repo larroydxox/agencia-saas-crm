@@ -28,6 +28,12 @@
     --input: 240 5.9% 90%;
     --ring: 243 75% 59%;
     --radius: 0.6rem;
+
+    /* Paleta categórica validada (dataviz skill) — ordem fixa, não ciclar. */
+    --chart-1: #2a78d6; /* blue */
+    --chart-2: #eb6834; /* orange */
+    --chart-3: #1baf7a; /* aqua */
+    --chart-4: #eda100; /* yellow */
   }
 
   .dark {
@@ -54,6 +60,11 @@
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     --ring: 243 75% 65%;
+
+    --chart-1: #3987e5;
+    --chart-2: #d95926;
+    --chart-3: #199e70;
+    --chart-4: #c98500;
   }
 }
 

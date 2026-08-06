@@ -6,6 +6,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { submitPublicLeadAction } from "@/server/actions/landing-page-actions";
 
 const initialState = { success: false as const, error: "" };
@@ -64,6 +65,10 @@ export function PublicLeadForm({
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="phone">WhatsApp</Label>
         <Input id="phone" name="phone" type="tel" placeholder="(11) 90000-0000" />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="message">Mensagem (opcional)</Label>
+        <Textarea id="message" name="message" rows={3} placeholder="Como podemos te ajudar?" />
       </div>
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
       <SubmitButton ctaText={ctaText} color={themeColor} />

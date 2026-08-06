@@ -72,6 +72,7 @@ export async function submitPublicLeadAction(
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
+  const message = String(formData.get("message") ?? "").trim();
 
   if (!name || (!email && !phone)) {
     return { success: false, error: "Preencha seu nome e ao menos um contato (email ou telefone)." };
@@ -88,6 +89,29 @@ export async function submitPublicLeadAction(
   await prisma.landingPage.update({
     where: { id: landingPage.id },
     data: { submitCount: { increment: 1 } },
+  });
+
+  // Cai no Inbox unificado como mensagem recebida (Módulo 2 item 8).
+  const conversation = await prisma.conversation.create({
+    data: {
+      tenantId: tenant.id,
+      leadId: lead.id,
+      channel: "WEBSITE_FORM",
+      status: "OPEN",
+      subject: `Formulário: ${landingPage.title}`,
+    },
+  });
+  await prisma.messageLog.create({
+    data: {
+      tenantId: tenant.id,
+      leadId: lead.id,
+      conversationId: conversation.id,
+      channel: "EMAIL", // formulário do site é tratado como canal "email" pro MessageLog (não tem SMS/WHATSAPP na origem)
+      direction: "INBOUND",
+      fromAddress: email || phone || "formulário",
+      body: message || "(sem mensagem — só dados de contato preenchidos)",
+      status: "RECEIVED",
+    },
   });
 
   await enrollLeadInTriggeredSequences(tenant.id, lead.id, "LEAD_CREATED");
