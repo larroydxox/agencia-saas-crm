@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireTenantUser } from "@/lib/session";
 import * as landingPageService from "@/server/services/landing-page.service";
 import * as leadService from "@/server/services/lead.service";
+import { enrollLeadInTriggeredSequences } from "@/server/services/sequence.service";
 import { prisma } from "@/lib/prisma";
 
 type ActionResult<T = undefined> = { success: true; data?: T } | { success: false; error: string };
@@ -76,7 +77,7 @@ export async function submitPublicLeadAction(
     return { success: false, error: "Preencha seu nome e ao menos um contato (email ou telefone)." };
   }
 
-  await leadService.createLead(tenant.id, {
+  const lead = await leadService.createLead(tenant.id, {
     name,
     email: email || undefined,
     phone: phone || undefined,
@@ -89,8 +90,7 @@ export async function submitPublicLeadAction(
     data: { submitCount: { increment: 1 } },
   });
 
-  // TODO (Etapa de automações): disparar FollowUpSequence com trigger
-  // LEAD_CREATED assim que o motor de sequências existir (src/server/queue).
+  await enrollLeadInTriggeredSequences(tenant.id, lead.id, "LEAD_CREATED");
 
   return { success: true };
 }

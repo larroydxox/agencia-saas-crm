@@ -6,6 +6,7 @@ import type { LeadStage } from "@prisma/client";
 import { requireTenantUser } from "@/lib/session";
 import * as leadService from "@/server/services/lead.service";
 import { logAudit, AuditAction } from "@/server/services/audit-log.service";
+import { enrollLeadInTriggeredSequences } from "@/server/services/sequence.service";
 
 type ActionResult<T = undefined> = { success: true; data?: T } | { success: false; error: string };
 
@@ -39,6 +40,8 @@ export async function createLeadAction(formData: FormData): Promise<ActionResult
     targetId: lead.id,
   });
 
+  await enrollLeadInTriggeredSequences(session.user.tenantId, lead.id, "LEAD_CREATED");
+
   revalidatePath("/app/leads");
   revalidatePath("/app");
   return { success: true, data: { id: lead.id } };
@@ -59,6 +62,8 @@ export async function updateLeadStageAction(leadId: string, newStage: LeadStage)
     targetId: leadId,
     metadata: { newStage },
   });
+
+  await enrollLeadInTriggeredSequences(session.user.tenantId, leadId, "STAGE_CHANGED");
 
   revalidatePath("/app/leads");
   return { success: true };
