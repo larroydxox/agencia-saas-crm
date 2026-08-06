@@ -4,6 +4,7 @@ import { Users, MessagesSquare, Star, Rows3, IdCard } from "lucide-react";
 import { getTenantDetail } from "@/server/services/tenant.service";
 import { getTenantUsageMetrics } from "@/server/services/metrics.service";
 import { listPlans } from "@/server/services/plan.service";
+import { listSeoProgress } from "@/server/services/seo-progress.service";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCard } from "@/components/shared/stat-card";
@@ -11,8 +12,10 @@ import { TenantStatusBadge } from "@/components/admin/tenant-status-badge";
 import { TenantPlanSelect } from "@/components/admin/tenant-plan-select";
 import { EditTenantDialog } from "@/components/admin/edit-tenant-dialog";
 import { ResetTenantAdminPasswordButton } from "@/components/admin/reset-tenant-admin-password-button";
+import { CreateSeoEntryDialog } from "@/components/admin/create-seo-entry-dialog";
+import { SeoEntryRowActions } from "@/components/admin/seo-entry-row-actions";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +23,7 @@ export default async function TenantDetailPage({ params }: { params: { tenantId:
   const tenant = await getTenantDetail(params.tenantId);
   if (!tenant) notFound();
 
-  const [metrics, plans, auditLogs] = await Promise.all([
+  const [metrics, plans, auditLogs, seoEntries] = await Promise.all([
     getTenantUsageMetrics(tenant.id),
     listPlans(),
     prisma.auditLog.findMany({
@@ -28,7 +31,22 @@ export default async function TenantDetailPage({ params }: { params: { tenantId:
       orderBy: { createdAt: "desc" },
       take: 25,
     }),
+    listSeoProgress(tenant.id),
   ]);
+
+  const seoTypeLabels: Record<string, string> = {
+    BLOG_POST: "Artigo de blog",
+    BACKLINK: "Backlink",
+    DIRECTORY_LISTING: "Diretório",
+    ON_PAGE_SEO: "SEO on-page",
+    KEYWORD_OPTIMIZATION: "Otimização de palavra-chave",
+    OTHER: "Outro",
+  };
+  const seoStatusVariant: Record<string, "secondary" | "warning" | "success"> = {
+    PLANNED: "secondary",
+    IN_PROGRESS: "warning",
+    DONE: "success",
+  };
 
   const stageLabels: Record<string, string> = {
     NEW: "Novo",
@@ -153,6 +171,34 @@ export default async function TenantDetailPage({ params }: { params: { tenantId:
                     userEmail={user.email}
                   />
                 )}
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="text-base">Progresso de SEO</CardTitle>
+          <CreateSeoEntryDialog tenantId={tenant.id} />
+        </CardHeader>
+        <CardContent className="flex flex-col divide-y divide-border p-0">
+          {seoEntries.length === 0 && (
+            <p className="p-4 text-center text-sm text-muted-foreground">
+              Nada registrado ainda pra esse tenant.
+            </p>
+          )}
+          {seoEntries.map((entry) => (
+            <div key={entry.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+              <div>
+                <p className="font-medium">{entry.title}</p>
+                <p className="text-xs text-muted-foreground">
+                  {seoTypeLabels[entry.type] ?? entry.type} · criado em {formatDate(entry.createdAt)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant={seoStatusVariant[entry.status]}>{entry.status}</Badge>
+                <SeoEntryRowActions tenantId={tenant.id} entryId={entry.id} status={entry.status} />
               </div>
             </div>
           ))}
