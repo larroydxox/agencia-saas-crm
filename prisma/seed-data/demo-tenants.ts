@@ -331,5 +331,157 @@ export async function seedDemoTenants(prisma: PrismaClient, plans: Plan[]) {
         create: { tenantId: tenant.id, provider, status: "NOT_CONFIGURED" },
       });
     }
+
+    // --- Campo customizado de exemplo (Módulo 2 — CRM) -----------------------
+    const customFieldByIndustry: Record<string, { key: string; label: string }> = {
+      "recanto-das-aguas": { key: "data_checkin", label: "Data de check-in" },
+      "doce-vitrine": { key: "sabor_preferido", label: "Sabor preferido" },
+      "barbearia-vintage-sc": { key: "tipo_corte", label: "Tipo de corte" },
+    };
+    const customField = customFieldByIndustry[tenant.slug];
+    if (customField) {
+      await prisma.customFieldDefinition.upsert({
+        where: { tenantId_key: { tenantId: tenant.id, key: customField.key } },
+        update: {},
+        create: {
+          tenantId: tenant.id,
+          key: customField.key,
+          label: customField.label,
+          fieldType: "TEXT",
+          order: 0,
+        },
+      });
+    }
+
+    // --- Inbox unificado: conversas de exemplo (Módulo 2 item 8) -------------
+    const seedLeads = await prisma.lead.findMany({ where: { tenantId: tenant.id }, take: 2 });
+    for (let i = 0; i < seedLeads.length; i++) {
+      const lead = seedLeads[i];
+      const existingConvo = await prisma.conversation.findFirst({
+        where: { tenantId: tenant.id, leadId: lead.id },
+      });
+      if (existingConvo) continue;
+
+      const conversation = await prisma.conversation.create({
+        data: {
+          tenantId: tenant.id,
+          leadId: lead.id,
+          channel: i === 0 ? "WEBSITE_FORM" : "EMAIL",
+          status: "OPEN",
+          subject: i === 0 ? `Formulário: Fale com ${tenant.name}` : "Dúvida sobre disponibilidade",
+        },
+      });
+
+      await prisma.messageLog.create({
+        data: {
+          tenantId: tenant.id,
+          leadId: lead.id,
+          conversationId: conversation.id,
+          channel: "EMAIL",
+          direction: "INBOUND",
+          fromAddress: lead.email ?? lead.phone ?? "desconhecido",
+          body: "Olá! Vocês têm disponibilidade pra esse fim de semana? Somos 2 pessoas.",
+          status: "RECEIVED",
+          createdAt: new Date(Date.now() - (i + 1) * 3 * 60 * 60 * 1000),
+        },
+      });
+
+      await prisma.messageLog.create({
+        data: {
+          tenantId: tenant.id,
+          leadId: lead.id,
+          conversationId: conversation.id,
+          channel: "EMAIL",
+          direction: "OUTBOUND",
+          toAddress: lead.email ?? lead.phone ?? "desconhecido",
+          subject: "Re: " + (conversation.subject ?? "Contato"),
+          body: `Olá ${lead.name}! Sim, temos disponibilidade. Posso te ajudar a reservar agora mesmo.`,
+          status: "SIMULATED",
+          isSimulated: true,
+          providerName: "mock",
+          sentAt: new Date(Date.now() - i * 3 * 60 * 60 * 1000),
+          createdAt: new Date(Date.now() - i * 3 * 60 * 60 * 1000),
+        },
+      });
+
+      await prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { lastMessageAt: new Date(Date.now() - i * 3 * 60 * 60 * 1000) },
+      });
+    }
+
+    // --- Resposta a chamada perdida (Módulo 3 — VoiceProvider) ----------------
+    const voiceLogExists = await prisma.voiceCallLog.findFirst({ where: { tenantId: tenant.id } });
+    if (!voiceLogExists) {
+      await prisma.voiceCallLog.create({
+        data: {
+          tenantId: tenant.id,
+          fromNumber: "+5548999995555",
+          toNumber: tenant.phone ?? "+554100000000",
+          status: "MISSED",
+          autoResponseSent: true,
+          autoResponseBody: `Olá! Você ligou pra ${tenant.name} mas não conseguimos atender agora. Em breve retornamos!`,
+          isSimulated: true,
+          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        },
+      });
+    }
+
+    // --- Pesquisa de palavras-chave de exemplo (Módulo 3 — mock) --------------
+    const keywordSearchExists = await prisma.keywordResearchResult.findFirst({
+      where: { tenantId: tenant.id },
+    });
+    if (!keywordSearchExists) {
+      await prisma.keywordResearchResult.create({
+        data: {
+          tenantId: tenant.id,
+          seedKeyword: def.industry.toLowerCase(),
+          provider: "mock",
+          resultsJson: [
+            { keyword: `${def.industry.toLowerCase()} perto de mim`, monthlySearches: 880, difficulty: "Média", cpcCents: 210 },
+            { keyword: `${def.industry.toLowerCase()} preço`, monthlySearches: 320, difficulty: "Baixa", cpcCents: 95 },
+          ],
+        },
+      });
+    }
+
+    // --- Fatura de exemplo (Stripe Billing — só pro tenant ativo) -------------
+    if (def.status === "ACTIVE" && tenant.planId) {
+      const invoiceExists = await prisma.invoice.findFirst({ where: { tenantId: tenant.id } });
+      if (!invoiceExists) {
+        const plan = await prisma.plan.findUnique({ where: { id: tenant.planId } });
+        await prisma.invoice.create({
+          data: {
+            tenantId: tenant.id,
+            amountCents: plan?.priceCents ?? 29700,
+            status: "PAID",
+            periodStart: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+            periodEnd: new Date(),
+            createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+          },
+        });
+      }
+    }
+
+    // --- Um enrollment concluído, pra automações não parecerem "vazias" -------
+    const wonLead = await prisma.lead.findFirst({ where: { tenantId: tenant.id, stage: "WON" } });
+    if (wonLead) {
+      const enrollmentExists = await prisma.sequenceEnrollment.findFirst({
+        where: { tenantId: tenant.id, leadId: wonLead.id },
+      });
+      if (!enrollmentExists) {
+        await prisma.sequenceEnrollment.create({
+          data: {
+            tenantId: tenant.id,
+            sequenceId: sequence.id,
+            leadId: wonLead.id,
+            currentStepOrder: 1,
+            status: "COMPLETED",
+            enrolledAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+            completedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+          },
+        });
+      }
+    }
   }
 }
