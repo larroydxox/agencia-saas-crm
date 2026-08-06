@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CreatePlanDialog } from "@/components/admin/create-plan-dialog";
 import { PlanActiveSwitch } from "@/components/admin/plan-active-switch";
+import { EditStripePriceId } from "@/components/admin/edit-stripe-price-id";
 import { formatCurrencyBRL } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -54,15 +55,8 @@ export default async function AdminPlansPage() {
                   <TableCell className="text-xs text-muted-foreground">
                     {plan.maxUsers} usuários · {plan.maxLeadsPerMo} leads/mês · {plan.maxSmsPerMo} SMS/mês
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {plan.stripePriceId ?? (
-                      <span className="italic">
-                        não configurado{" "}
-                        <span title="TODO-INTEGRATION: crie o Price no Stripe Dashboard (modo teste) e cole o ID aqui.">
-                          ⓘ
-                        </span>
-                      </span>
-                    )}
+                  <TableCell>
+                    <EditStripePriceId planId={plan.id} value={plan.stripePriceId} />
                   </TableCell>
                   <TableCell>
                     <PlanActiveSwitch planId={plan.id} isActive={plan.isActive} />

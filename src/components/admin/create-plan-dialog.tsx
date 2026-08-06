@@ -81,6 +81,14 @@ export function CreatePlanDialog() {
             <Label htmlFor="priceReais">Preço (R$, valor total do ciclo)</Label>
             <Input id="priceReais" name="priceReais" type="number" step="0.01" min="0" required />
           </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="stripePriceId">Stripe Price ID (opcional)</Label>
+            <Input id="stripePriceId" name="stripePriceId" placeholder="price_..." />
+            <p className="text-xs text-muted-foreground">
+              Crie o Price no Stripe Dashboard (modo teste) e cole o ID aqui — sem isso o tenant
+              não consegue assinar esse plano pelo Stripe.
+            </p>
+          </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="maxUsers">Máx. usuários</Label>

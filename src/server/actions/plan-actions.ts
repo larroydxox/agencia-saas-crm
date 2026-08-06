@@ -29,6 +29,7 @@ export async function createPlanAction(formData: FormData): Promise<ActionResult
     maxSmsPerMo: Number(formData.get("maxSmsPerMo") ?? 200),
     maxLandingPage: Number(formData.get("maxLandingPage") ?? 3),
     includesVoice: formData.get("includesVoice") === "on",
+    stripePriceId: String(formData.get("stripePriceId") ?? "").trim() || undefined,
   });
 
   await logAudit({
@@ -39,6 +40,27 @@ export async function createPlanAction(formData: FormData): Promise<ActionResult
     targetType: "Plan",
     targetId: plan.id,
     metadata: { name: plan.name },
+  });
+
+  revalidatePath("/admin/plans");
+  return { success: true };
+}
+
+export async function updatePlanStripePriceIdAction(
+  planId: string,
+  stripePriceId: string,
+): Promise<ActionResult> {
+  const session = await requireSuperAdmin();
+  await planService.updatePlan(planId, { stripePriceId: stripePriceId.trim() || undefined });
+
+  await logAudit({
+    actorId: session.user.id,
+    actorRole: "SUPER_ADMIN",
+    actorLabel: session.user.email,
+    action: AuditAction.PLAN_UPDATED,
+    targetType: "Plan",
+    targetId: planId,
+    metadata: { stripePriceId },
   });
 
   revalidatePath("/admin/plans");
